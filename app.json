@@ -3,6 +3,9 @@
     "name": "SkyTriangle",
     "slug": "skytriangle",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "backgroundColor": "#0B1016",

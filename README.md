@@ -29,19 +29,22 @@ repository and set **Workflow permissions** to **Read and write**.
 
 ### iPhone
 
-Apple doesn't allow installing an app from a download link, so pick one:
+Apple doesn't allow installing an app from a download link, so on iPhone it runs inside Expo Go, a free
+app from the App Store. Set it up once:
 
-- **Quickest:** install [Expo Go](https://expo.dev/go) from the App Store. On a computer with
-  [Node.js](https://nodejs.org) 22.13 or newer, run the commands below, then scan the QR code with your
-  iPhone camera. The phone and computer need to be on the same Wi-Fi.
+1. Create a free account at [expo.dev](https://expo.dev/signup).
+2. Create an access token at [expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens).
+3. In this repository, open **Settings > Secrets and variables > Actions**, add a secret named
+   `EXPO_TOKEN`, and paste the token as its value.
+4. In the **Actions** tab, run **iPhone app (Expo Go)**. When it finishes, its summary shows a QR code.
+5. On your iPhone, install [Expo Go](https://expo.dev/go), sign in to the same account, and scan the code
+   with the Camera app.
 
-  ```bash
-  npm install
-  npx expo start
-  ```
+Every change to `main` publishes a new version. Expo Go supports only the newest Expo release, so the
+project needs an update when a new one comes out.
 
-- **Its own app icon:** on a Mac with Xcode, plug in the iPhone and run
-  `npx expo run:ios --device --configuration Release`.
+To get its own app icon, plug the iPhone into a Mac with Xcode and run
+`npx expo run:ios --device --configuration Release`.
 
 ## Get accurate triangles
 

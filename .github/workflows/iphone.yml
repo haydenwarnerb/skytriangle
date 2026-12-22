@@ -1,0 +1,60 @@
+# Publishes the app so it can be opened on an iPhone in Expo Go.
+# Needs a repository secret named EXPO_TOKEN from https://expo.dev/settings/access-tokens.
+name: iPhone app (Expo Go)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.token.outputs.ready }}
+    steps:
+      - id: token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -n "$EXPO_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipped. Add the EXPO_TOKEN secret to publish for iPhone."
+          fi
+
+  publish:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency: iphone-update
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Add the update library
+        run: npx expo install expo-updates
+      - name: Link to the Expo project, creating it the first time
+        run: npx --yes eas-cli@28.5.0 init --force --non-interactive
+      - name: Publish
+        run: |
+          npx --yes eas-cli@28.5.0 update --branch main --platform ios --environment preview \
+            --message "$(git log -1 --format=%s)" --non-interactive --json > update.json
+          cat update.json
+      - name: Show how to open it
+        run: |
+          node -e '
+            const [update] = JSON.parse(require("fs").readFileSync("update.json", "utf8"));
+            const { projectId } = require("./app.json").expo.extra.eas;
+            const qr = `https://qr.expo.dev/eas-update?projectId=${projectId}&groupId=${update.group}`;
+            console.log(`## Open on iPhone\n\nSign in to Expo Go, then scan this with the Camera app.\n\n![QR code](${qr})`);
+          ' >> "$GITHUB_STEP_SUMMARY"
