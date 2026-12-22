@@ -46,6 +46,15 @@
           "motionPermission": "SkyTriangle uses motion sensors to tell which way your phone is pointing."
         }
       ]
-    ]
+    ],
+    "updates": {
+      "url": "https://u.expo.dev/ad62cbdb-803b-4b66-b735-c214b7d77b41"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "ad62cbdb-803b-4b66-b735-c214b7d77b41"
+      }
+    },
+    "owner": "hbrunell14"
   }
 }

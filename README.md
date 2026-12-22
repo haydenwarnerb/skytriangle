@@ -40,7 +40,9 @@ app from the App Store. Set it up once:
 5. On your iPhone, install [Expo Go](https://expo.dev/go), sign in to the same account, and scan the code
    with the Camera app.
 
-Every change to `main` publishes a new version. Expo Go supports only the newest Expo release, so the
+Every change to `main` publishes a new version, and the same QR code opens it. If you copied this
+project to your own Expo account, first remove `owner`, `updates` and `extra` from `app.json` and run
+`npx eas-cli init`. Expo Go supports only the newest Expo release, so the
 project needs an update when a new one comes out.
 
 To get its own app icon, plug the iPhone into a Mac with Xcode and run

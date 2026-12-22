@@ -43,11 +43,9 @@ jobs:
       - run: npm test
       - name: Add the update library
         run: npx expo install expo-updates
-      - name: Link to the Expo project, creating it the first time
-        run: npx --yes eas-cli@28.5.0 init --force --non-interactive
       - name: Publish
         run: |
-          npx --yes eas-cli@28.5.0 update --branch main --platform ios --environment preview \
+          npx --yes eas-cli@28.5.0 update --channel main --platform ios --environment preview \
             --message "$(git log -1 --format=%s)" --non-interactive --json > update.json
           cat update.json
       - name: Show how to open it
@@ -55,6 +53,6 @@ jobs:
           node -e '
             const [update] = JSON.parse(require("fs").readFileSync("update.json", "utf8"));
             const { projectId } = require("./app.json").expo.extra.eas;
-            const qr = `https://qr.expo.dev/eas-update?projectId=${projectId}&groupId=${update.group}`;
+            const qr = `https://qr.expo.dev/eas-update?projectId=${projectId}&runtimeVersion=${update.runtimeVersion}&channel=main`;
             console.log(`## Open on iPhone\n\nSign in to Expo Go, then scan this with the Camera app.\n\n![QR code](${qr})`);
           ' >> "$GITHUB_STEP_SUMMARY"
