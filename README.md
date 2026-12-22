@@ -2,18 +2,19 @@
 
 Point your phone at the sky and see a triangle where each plane should be, using public ADS-B data.
 
-![SkyTriangle showing triangles, plane details and align mode](docs/preview.jpg)
+![SkyTriangle showing triangles, the plane list and plane details](docs/preview.jpg)
 
 *Screenshots use a simulated sky and made-up traffic.*
 
-- **Triangles** mark each plane in view, with its callsign, type, distance and speed in knots. Orange means within 3 nautical miles.
+- **Triangles** mark each plane in view, with its callsign, type, distance and speed in knots.
 - **Arrows** at the edge of the screen show which way to turn for planes out of view.
-- **Tap a triangle** for altitude, speed and where to look.
+- **Planes** lists every plane found, nearest first. Choose one for its altitude, speed and where to look.
 - **Align** lets you drag the triangles onto a plane you can see, which corrects compass error.
 - **Demo planes** in Settings let you try it with no traffic or internet.
 
 > SkyTriangle is for spotting planes from the ground. Some aircraft never appear, and positions can be
-> late or wrong. Don't use it to avoid other aircraft.
+> late or wrong. Don't use it to avoid other aircraft. The app pauses above 50 knots (58 mph) and starts
+> again below 20 knots (23 mph).
 
 ## Get it on your phone
 

@@ -12,8 +12,8 @@ const DEMO_PLANES = [
   { name: 'DEMO 6', type: 'B77W', radius: 18, altitude: 35000, speed: 480, start: 315 },
 ];
 
-export function demoTraffic(center: GeoPosition, now: number): Aircraft[] {
-  return DEMO_PLANES.map((plane) => {
+export function demoTraffic(center: GeoPosition, range: number, now: number): Aircraft[] {
+  return DEMO_PLANES.filter((plane) => plane.radius <= range).map((plane) => {
     const degreesPerSecond = ((plane.speed / 3600 / plane.radius) * 180) / Math.PI;
     const bearing = (plane.start + (degreesPerSecond * now) / 1000) % 360;
     const spot = moveAlong(center, bearing, plane.radius * METERS_PER_NM);

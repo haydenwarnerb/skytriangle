@@ -36,7 +36,7 @@ export function useTraffic(observer: GeoPosition | null, range: number, demo: bo
         try {
           const position = latestObserver.current!;
           const report = demo
-            ? { aircraft: demoTraffic(position, Date.now()), source: 'demo' }
+            ? { aircraft: demoTraffic(position, range, Date.now()), source: 'demo' }
             : await fetchTraffic(position, range, abort.signal);
           if (abort.signal.aborted) return;
           failures = 0;

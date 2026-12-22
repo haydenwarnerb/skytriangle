@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { expectedField } from '../core/compass';
-import { locateTraffic } from '../core/scene';
+import { locateTraffic, Sighting } from '../core/scene';
 import { useObserver } from '../hooks/useObserver';
 import { useOrientation } from '../hooks/useOrientation';
 import { useSettings } from '../hooks/useSettings';
@@ -15,6 +15,7 @@ import { colors } from '../theme';
 import { AlignLayer } from './AlignLayer';
 import { Button } from './Button';
 import { PlaneCard } from './PlaneCard';
+import { PlaneListSheet } from './PlaneListSheet';
 import { SettingsSheet } from './SettingsSheet';
 import { StatusBanner } from './StatusBanner';
 import { Alignment, TrafficOverlay } from './TrafficOverlay';
@@ -28,12 +29,17 @@ export function CameraScreen() {
   const insets = useSafeAreaInsets();
 
   const { settings, change } = useSettings();
-  const observer = useObserver();
+  const { position, tooFast } = useObserver();
+  // Without a position nothing is downloaded or drawn, which is what pausing means.
+  const observer = tooFast ? null : position;
   const traffic = useTraffic(observer, settings.range, settings.demo);
 
   const [alignment, setAlignment] = useState(NOT_ALIGNED);
   const [aligning, setAligning] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPlanes, setShowPlanes] = useState(false);
+  /** Fixed while the list is open, so rows don't move under your finger. */
+  const [listedPlanes, setListedPlanes] = useState<Sighting[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // The magnetic field barely changes over 10 km, so only recalculate after a real move.
@@ -49,11 +55,20 @@ export function CameraScreen() {
   const { orientation, compass } = useOrientation(field);
 
   const planeCount = useMemo(
-    () => (observer ? locateTraffic(traffic.aircraft, observer, settings.range, Date.now()).length : 0),
-    [traffic.aircraft, observer, settings.range],
+    () => (observer ? locateTraffic(traffic.aircraft, observer, Date.now()).length : 0),
+    [traffic.aircraft, observer],
   );
   const selected = traffic.aircraft.find((aircraft) => aircraft.id === selectedId);
   const viewport = { width, height, fieldOfView: settings.fieldOfView };
+
+  const openPlanes = () => {
+    setListedPlanes(observer ? locateTraffic(traffic.aircraft, observer, Date.now()) : []);
+    setShowPlanes(true);
+  };
+  const choosePlane = (id: string) => {
+    setSelectedId(id);
+    setShowPlanes(false);
+  };
 
   return (
     <View style={styles.screen}>
@@ -70,15 +85,13 @@ export function CameraScreen() {
           arrowInsets={{
             top: insets.top + 150,
             right: 44,
-            bottom: insets.bottom + (selected ? 290 : 130),
+            bottom: insets.bottom + (selected ? 315 : 130),
             left: 44,
           }}
-          range={settings.range}
           selectedId={selectedId}
-          onSelect={setSelectedId}
         />
       )}
-      {aligning && (
+      {aligning && !tooFast && (
         <AlignLayer
           alignment={alignment}
           orientation={orientation}
@@ -89,7 +102,8 @@ export function CameraScreen() {
 
       <View style={[styles.top, { top: insets.top + 12 }]} pointerEvents="box-none">
         <StatusBanner
-          located={observer !== null}
+          paused={tooFast}
+          located={position !== null}
           compass={compass}
           traffic={traffic}
           planeCount={planeCount}
@@ -99,29 +113,44 @@ export function CameraScreen() {
         <Button label="Settings" icon={<SettingsIcon />} onPress={() => setShowSettings(true)} />
       </View>
 
-      <View style={[styles.bottom, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
-        {aligning ? (
-          <>
-            <View style={styles.hint} pointerEvents="none">
-              <Text style={styles.hintText}>
-                Find a plane you can see. Drag until its triangle sits on it.
-              </Text>
-            </View>
-            <View style={styles.actions}>
-              <Button label="Reset" onPress={() => setAlignment(NOT_ALIGNED)} />
-              <Button label="Done" kind="primary" onPress={() => setAligning(false)} />
-            </View>
-          </>
-        ) : (
-          <>
-            {selected && observer && <PlaneCard aircraft={selected} observer={observer} />}
-            <View style={styles.actions}>
-              <Button label="Align" onPress={() => setAligning(true)} />
-            </View>
-          </>
-        )}
-      </View>
+      {!tooFast && (
+        <View style={[styles.bottom, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
+          {aligning ? (
+            <>
+              <View style={styles.hint} pointerEvents="none">
+                <Text style={styles.hintText}>
+                  Find a plane you can see. Drag until its triangle sits on it.
+                </Text>
+              </View>
+              <View style={styles.actions}>
+                <Button label="Reset" onPress={() => setAlignment(NOT_ALIGNED)} />
+                <Button label="Done" kind="primary" onPress={() => setAligning(false)} />
+              </View>
+            </>
+          ) : (
+            <>
+              {selected && observer && (
+                <PlaneCard
+                  aircraft={selected}
+                  observer={observer}
+                  onClose={() => setSelectedId(null)}
+                />
+              )}
+              <View style={styles.actions}>
+                <Button label="Planes" onPress={openPlanes} />
+                <Button label="Align" onPress={() => setAligning(true)} />
+              </View>
+            </>
+          )}
+        </View>
+      )}
 
+      <PlaneListSheet
+        visible={showPlanes && !tooFast}
+        planes={listedPlanes}
+        onSelect={choosePlane}
+        onClose={() => setShowPlanes(false)}
+      />
       <SettingsSheet
         visible={showSettings}
         settings={settings}

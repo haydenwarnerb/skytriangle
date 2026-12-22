@@ -79,14 +79,13 @@ describe('predictPosition', () => {
 });
 
 describe('locateTraffic', () => {
-  test('sorts by distance and drops far and stale planes', () => {
+  test('sorts by distance and drops stale planes', () => {
     const traffic = [
-      plane('far', 0, 40),
       plane('second', 0, 9),
       plane('first', 0, 3),
       plane('stale', 0, 2, { positionTime: NOW - 60_000 }),
     ];
-    const names = locateTraffic(traffic, observer, 25, NOW).map((s) => s.aircraft.name);
+    const names = locateTraffic(traffic, observer, NOW).map((s) => s.aircraft.name);
     expect(names).toEqual(['first', 'second']);
   });
 });
@@ -95,7 +94,6 @@ describe('buildScene', () => {
   const sightings = locateTraffic(
     [plane('ahead', 0, 5), plane('right', 90, 6), plane('left', 270, 7), plane('behind', 170, 8)],
     observer,
-    25,
     NOW,
   );
 
@@ -128,7 +126,6 @@ describe('buildScene', () => {
     const many = locateTraffic(
       [1, 2, 3, 4, 5].map((n) => plane(`p${n}`, 180, n)),
       observer,
-      25,
       NOW,
     );
     const arrowIds = (selectedId: string | null) =>
@@ -145,7 +142,6 @@ describe('chooseLabels', () => {
     sighting: { aircraft: plane(id, 0, distance), distance, bearing: 0, elevation: 0, altitude: 0 },
     x,
     y,
-    size: 48,
   });
   const markers = [marker('near', 100, 3), marker('close-by', 120, 4), marker('apart', 300, 9)];
   const scene = { markers, arrows: [] };

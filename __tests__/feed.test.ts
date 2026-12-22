@@ -61,7 +61,7 @@ test('uses the second feed when the first is down, and sends only a rough locati
   const report = await fetchTraffic(observer, 25, new AbortController().signal);
   expect(report.source).toBe('adsb.fi');
   expect(report.aircraft).toHaveLength(1);
-  expect(fetchMock.mock.calls[0][0]).toBe('https://api.adsb.lol/v2/lat/40.64/lon/-73.78/dist/26');
+  expect(fetchMock.mock.calls[0][0]).toBe('https://api.adsb.lol/v2/lat/40.64/lon/-73.78/dist/25');
 });
 
 test('reports an error when every feed is down', async () => {
@@ -70,12 +70,17 @@ test('reports an error when every feed is down', async () => {
 });
 
 test('demo planes fly in the direction they say they do', () => {
-  const [before] = demoTraffic(observer, RECEIVED);
-  const [after] = demoTraffic(observer, RECEIVED + 1000);
+  const [before] = demoTraffic(observer, 25, RECEIVED);
+  const [after] = demoTraffic(observer, 25, RECEIVED + 1000);
   const north = after.position.latitude - before.position.latitude;
   const east =
     (after.position.longitude - before.position.longitude) *
     Math.cos((observer.latitude * Math.PI) / 180);
   const track = ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
   expect(Math.abs(track - before.track)).toBeLessThan(2);
+});
+
+test('demo planes respect the chosen range, like the live feed', () => {
+  expect(demoTraffic(observer, 5, RECEIVED).map((aircraft) => aircraft.name)).toEqual(['DEMO 1', 'DEMO 2']);
+  expect(demoTraffic(observer, 25, RECEIVED)).toHaveLength(6);
 });

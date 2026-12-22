@@ -1,6 +1,6 @@
 /** Picks which triangles get a text label so that everything on screen stays readable. */
 
-import { EdgeArrow, Marker, Scene } from './scene';
+import { EdgeArrow, Marker, Scene, TRIANGLE_SIZE } from './scene';
 
 interface Box {
   left: number;
@@ -13,7 +13,7 @@ const LABEL_WIDTH = 104;
 const LABEL_HEIGHT = 54;
 
 /**
- * The plane you tapped and the nearest one are always labelled. After those, a label already
+ * The plane you chose and the nearest one are always labelled. After those, a label already
  * on screen keeps its place, so labels don't flicker when two planes are about equally far away.
  */
 export function chooseLabels(
@@ -49,8 +49,8 @@ export function chooseLabels(
 }
 
 /** The label sits just below the triangle, whose centre is a third of the way up. */
-function labelBox({ x, y, size }: Marker): Box {
-  const top = y + size * 0.29 + 6;
+function labelBox({ x, y }: Marker): Box {
+  const top = y + TRIANGLE_SIZE * 0.29 + 6;
   return {
     left: x - LABEL_WIDTH / 2,
     right: x + LABEL_WIDTH / 2,
@@ -59,8 +59,13 @@ function labelBox({ x, y, size }: Marker): Box {
   };
 }
 
-function triangleBox({ x, y, size }: Marker): Box {
-  return { left: x - size / 2, right: x + size / 2, top: y - size * 0.58, bottom: y + size * 0.29 };
+function triangleBox({ x, y }: Marker): Box {
+  return {
+    left: x - TRIANGLE_SIZE / 2,
+    right: x + TRIANGLE_SIZE / 2,
+    top: y - TRIANGLE_SIZE * 0.58,
+    bottom: y + TRIANGLE_SIZE * 0.29,
+  };
 }
 
 function arrowBox({ x, y }: EdgeArrow): Box {

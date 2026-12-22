@@ -25,8 +25,6 @@ export interface Marker {
   sighting: Sighting;
   x: number;
   y: number;
-  /** Width of the triangle. */
-  size: number;
 }
 
 export interface EdgeArrow {
@@ -49,16 +47,18 @@ export interface Scene {
   arrows: EdgeArrow[];
 }
 
+/** Width of every triangle. It is the same however far away the plane is. */
+export const TRIANGLE_SIZE = 56;
+
 const MAX_MARKERS = 40;
 const MAX_ARROWS = 3;
 /** Arrows closer together than this would cover each other, so only the nearest plane gets one. */
 const ARROW_SPACING = 68;
 
-/** Where every plane within `range` nautical miles is right now, nearest first. */
+/** Where every plane is right now, nearest first. */
 export function locateTraffic(
   traffic: Aircraft[],
   observer: GeoPosition,
-  range: number,
   now: number,
 ): (Sighting & { direction: ReturnType<typeof toEastNorthUp> })[] {
   return traffic
@@ -75,7 +75,6 @@ export function locateTraffic(
         altitude: position.altitude,
       };
     })
-    .filter((sighting) => sighting.distance <= range)
     .sort((a, b) => a.distance - b.distance);
 }
 
@@ -99,25 +98,19 @@ export function buildScene(
       point.y <= viewport.height;
 
     if (inView) {
-      markers.push({ sighting, x: point.x, y: point.y, size: triangleSize(sighting.distance) });
+      markers.push({ sighting, x: point.x, y: point.y });
     } else {
       outOfView.push({ sighting, ...edgePoint(point.turn, viewport, arrowInsets) });
     }
   }
 
-  // The plane you tapped keeps its arrow even when others are closer.
+  // The plane you chose keeps its arrow even when others are closer.
   const selected = outOfView.filter((arrow) => arrow.sighting.aircraft.id === selectedId);
   const others = outOfView.filter((arrow) => arrow.sighting.aircraft.id !== selectedId);
   return {
     markers: markers.slice(0, MAX_MARKERS),
     arrows: spreadOut([...selected, ...others]).slice(0, MAX_ARROWS),
   };
-}
-
-/** Nearer planes look bigger, so their triangles are too. Rounded so they redraw rarely. */
-function triangleSize(distance: number): number {
-  const size = 40 + 90 / Math.max(distance, 1);
-  return Math.round(size / 4) * 4;
 }
 
 function spreadOut(arrows: EdgeArrow[]): EdgeArrow[] {

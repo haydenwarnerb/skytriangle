@@ -45,6 +45,7 @@ export interface TrafficReport {
   source: string;
 }
 
+/** Planes within `range` nautical miles. The feed picks them. */
 export async function fetchTraffic(
   observer: GeoPosition,
   range: number,
@@ -57,7 +58,7 @@ export async function fetchTraffic(
   let lastError: unknown = new Error('No traffic source is set up');
   for (const source of SOURCES) {
     try {
-      const body = await getJson(source.url(latitude, longitude, Math.ceil(range) + 1), signal);
+      const body = await getJson(source.url(latitude, longitude, range), signal);
       return { aircraft: parseTraffic(body, Date.now()), source: source.name };
     } catch (error) {
       if (signal.aborted) throw error;

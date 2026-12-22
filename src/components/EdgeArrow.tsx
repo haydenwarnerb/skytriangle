@@ -8,13 +8,12 @@ interface Props {
   name: string;
   distance: string;
   rotation: number;
-  color: string;
 }
 
 const SIZE = 34;
 
 /** Solid arrow at the edge of the screen showing which way to turn to find a plane. */
-export const EdgeArrow = memo(function EdgeArrow({ name, distance, rotation, color }: Props) {
+export const EdgeArrow = memo(function EdgeArrow({ name, distance, rotation }: Props) {
   return (
     <View style={styles.anchor} pointerEvents="none">
       <Svg
@@ -25,7 +24,7 @@ export const EdgeArrow = memo(function EdgeArrow({ name, distance, rotation, col
       >
         <Path
           d="M17 4 L28 28 L17 22 L6 28 Z"
-          fill={color}
+          fill={colors.signal}
           stroke={colors.halo}
           strokeWidth={2.5}
           strokeLinejoin="round"

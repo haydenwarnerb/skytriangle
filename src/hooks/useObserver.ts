@@ -2,10 +2,17 @@ import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 
 import { GeoPosition } from '../core/geo';
+import { isTooFast } from '../core/ground';
 
-/** The phone's own position, or null until the first GPS fix. */
-export function useObserver(): GeoPosition | null {
-  const [observer, setObserver] = useState<GeoPosition | null>(null);
+export interface ObserverState {
+  /** The phone's own position, or null until the first GPS fix. */
+  position: GeoPosition | null;
+  /** True while the phone moves too fast to be on the ground. */
+  tooFast: boolean;
+}
+
+export function useObserver(): ObserverState {
+  const [observer, setObserver] = useState<ObserverState>({ position: null, tooFast: false });
 
   useEffect(() => {
     let stopped = false;
@@ -15,10 +22,13 @@ export function useObserver(): GeoPosition | null {
       { accuracy: Location.Accuracy.Highest, distanceInterval: 5, timeInterval: 2000 },
       ({ coords }) =>
         setObserver((previous) => ({
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          // Some fixes have no height. Keep the last good one.
-          altitude: coords.altitude ?? previous?.altitude ?? 0,
+          position: {
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            // Some fixes have no height. Keep the last good one.
+            altitude: coords.altitude ?? previous.position?.altitude ?? 0,
+          },
+          tooFast: isTooFast(previous.tooFast, coords.speed),
         })),
     )
       .then((started) => {

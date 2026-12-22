@@ -1,8 +1,7 @@
 export const colors = {
-  /** Triangles for planes farther out. */
+  /** Triangles, arrows and main buttons. */
   signal: '#E6FF4A',
-  /** Triangles for planes within NEARBY_NM. */
-  nearby: '#FF9142',
+  warning: '#FF9142',
   text: '#FFFFFF',
   textMuted: '#B4BEC8',
   panel: 'rgba(11, 16, 22, 0.78)',
@@ -14,8 +13,5 @@ export const colors = {
   halo: 'rgba(0, 0, 0, 0.6)',
   background: '#0B1016',
 };
-
-/** Planes closer than this are drawn in the `nearby` colour. */
-export const NEARBY_NM = 3;
 
 export const TOUCH_SIZE = 48;
