@@ -1,0 +1,59 @@
+# Tests every change, then builds an Android app you can download from the Releases page.
+name: Android app
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Two builds at once would fight over the same release.
+    concurrency: android-release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the app
+        working-directory: android
+        run: >
+          ./gradlew assembleRelease --no-daemon
+          -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+      - name: Publish the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk skytriangle.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest skytriangle.apk \
+            --target "$GITHUB_SHA" \
+            --title "SkyTriangle for Android" \
+            --notes "Open this page on your Android phone and tap skytriangle.apk to install."

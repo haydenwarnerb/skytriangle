@@ -1,0 +1,53 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { CompassState } from '../hooks/useOrientation';
+import { TrafficState } from '../hooks/useTraffic';
+import { colors } from '../theme';
+
+interface Props {
+  located: boolean;
+  compass: CompassState;
+  traffic: TrafficState;
+  planeCount: number;
+  range: number;
+  demo: boolean;
+}
+
+export function StatusBanner(props: Props) {
+  return (
+    <View style={styles.panel} accessibilityLiveRegion="polite">
+      {props.demo && <Text style={styles.demo}>Demo. These planes are not real.</Text>}
+      <Text style={styles.status}>{statusText(props)}</Text>
+      {props.compass === 'disturbed' && (
+        <Text style={styles.warning}>
+          Compass is off. Move away from metal and wave the phone in a figure 8.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function statusText({ located, compass, traffic, planeCount, range }: Props): string {
+  if (!located) return 'Finding your location…';
+  if (compass === 'searching') return 'Finding north. Wave the phone in a figure 8.';
+  if (!traffic.loaded) return traffic.offline ? 'Can’t reach live traffic. Retrying…' : 'Loading planes…';
+  if (traffic.offline) return 'Connection lost. Showing last known planes.';
+  if (planeCount === 0) return `No planes within ${range} nm`;
+  return `${planeCount} ${planeCount === 1 ? 'plane' : 'planes'} within ${range} nm`;
+}
+
+const styles = StyleSheet.create({
+  panel: {
+    flexShrink: 1,
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: colors.panel,
+    gap: 4,
+  },
+  status: { color: colors.text, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  demo: { color: colors.nearby, fontSize: 14, fontWeight: '700' },
+  warning: { color: colors.nearby, fontSize: 14, lineHeight: 19 },
+});

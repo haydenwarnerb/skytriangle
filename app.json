@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "SkyTriangle",
+    "slug": "skytriangle",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#0B1016",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.skytriangle.app",
+      "userInterfaceStyle": "dark"
+    },
+    "android": {
+      "package": "com.skytriangle.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1016",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SkyTriangle shows the sky through your camera and draws triangles where planes should be.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SkyTriangle uses your location to find planes near you and work out where to look."
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "SkyTriangle uses motion sensors to tell which way your phone is pointing."
+        }
+      ]
+    ]
+  }
+}
