@@ -10,20 +10,22 @@ interface Box {
 }
 
 const LABEL_WIDTH = 104;
-const LABEL_HEIGHT = 38;
+const LABEL_HEIGHT = 54;
 
 /**
- * Nearest planes win, except that a label already on screen keeps its place.
- * Without that, labels flicker when two planes are about equally far away.
+ * The plane you tapped and the nearest one are always labelled. After those, a label already
+ * on screen keeps its place, so labels don't flicker when two planes are about equally far away.
  */
 export function chooseLabels(
   { markers, arrows }: Scene,
   previous: ReadonlySet<string>,
   selectedId: string | null,
 ): Set<string> {
+  const nearestDistance = Math.min(...markers.map((marker) => marker.sighting.distance));
   const rank = ({ sighting }: Marker): number => {
     if (sighting.aircraft.id === selectedId) return 0;
-    return previous.has(sighting.aircraft.id) ? 1 : 2;
+    if (sighting.distance === nearestDistance) return 1;
+    return previous.has(sighting.aircraft.id) ? 2 : 3;
   };
   const ordered = [...markers].sort(
     (a, b) => rank(a) - rank(b) || a.sighting.distance - b.sighting.distance,
@@ -33,12 +35,13 @@ export function chooseLabels(
   const labelled = new Set<string>();
   for (const marker of ordered) {
     const { aircraft, distance } = marker.sighting;
+    const alwaysLabelled = rank(marker) <= 1;
     const box = labelBox(marker);
     const nearerTriangles = markers
       .filter((other) => other.sighting.distance < distance)
       .map(triangleBox);
     const blocked = [...taken, ...nearerTriangles].some((other) => overlap(box, other));
-    if (blocked && aircraft.id !== selectedId) continue;
+    if (blocked && !alwaysLabelled) continue;
     taken.push(box);
     labelled.add(aircraft.id);
   }
@@ -61,7 +64,7 @@ function triangleBox({ x, y, size }: Marker): Box {
 }
 
 function arrowBox({ x, y }: EdgeArrow): Box {
-  return { left: x - 36, right: x + 36, top: y - 17, bottom: y + 48 };
+  return { left: x - 28, right: x + 28, top: y - 17, bottom: y + 48 };
 }
 
 const overlap = (a: Box, b: Box): boolean =>

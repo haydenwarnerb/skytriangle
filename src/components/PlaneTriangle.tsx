@@ -6,6 +6,7 @@ import { colors } from '../theme';
 
 interface Props {
   name: string;
+  /** Up to two lines. */
   detail: string;
   size: number;
   color: string;
@@ -41,7 +42,7 @@ export const PlaneTriangle = memo(function PlaneTriangle(props: Props) {
           <Text style={styles.name} numberOfLines={1}>
             {name}
           </Text>
-          <Text style={styles.detail} numberOfLines={1}>
+          <Text style={styles.detail} numberOfLines={2}>
             {detail}
           </Text>
         </View>
@@ -58,5 +59,5 @@ const styles = StyleSheet.create({
   anchor: { width: 0, height: 0 },
   label: { position: 'absolute', left: -LABEL_WIDTH / 2, width: LABEL_WIDTH, alignItems: 'center' },
   name: { ...shadow, color: colors.text, fontSize: 15, fontWeight: '700' },
-  detail: { ...shadow, color: colors.text, fontSize: 13, fontVariant: ['tabular-nums'] },
+  detail: { ...shadow, color: colors.text, fontSize: 13, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

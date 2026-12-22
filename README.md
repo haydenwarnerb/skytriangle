@@ -6,7 +6,7 @@ Point your phone at the sky and see a triangle where each plane should be, using
 
 *Screenshots use a simulated sky and made-up traffic.*
 
-- **Triangles** mark each plane in view, with its callsign, type and distance. Orange means within 3 nautical miles.
+- **Triangles** mark each plane in view, with its callsign, type, distance and speed in knots. Orange means within 3 nautical miles.
 - **Arrows** at the edge of the screen show which way to turn for planes out of view.
 - **Tap a triangle** for altitude, speed and where to look.
 - **Align** lets you drag the triangles onto a plane you can see, which corrects compass error.

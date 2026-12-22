@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { compassPoint, GeoPosition } from '../core/geo';
 import { locateTraffic } from '../core/scene';
-import { formatAltitude, formatDistance } from '../format';
+import { formatAltitude, formatDistance, formatSpeed } from '../format';
 import { useFrame } from '../hooks/useFrame';
 import { colors } from '../theme';
 import { Aircraft } from '../traffic/types';
@@ -22,7 +22,7 @@ export function PlaneCard({ aircraft, observer }: Props) {
   const facts = [
     ['Distance', formatDistance(sighting.distance)],
     ['Altitude', formatAltitude(sighting.altitude)],
-    ['Speed', `${Math.round(aircraft.groundSpeed)} kt`],
+    ['Speed', formatSpeed(aircraft.groundSpeed)],
     ['Look', `${compassPoint(sighting.bearing)}, ${Math.abs(up)}° ${up < 0 ? 'down' : 'up'}`],
   ];
 

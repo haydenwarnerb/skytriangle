@@ -154,8 +154,13 @@ describe('chooseLabels', () => {
     expect([...chooseLabels(scene, new Set(), null)].sort()).toEqual(['apart', 'near']);
   });
 
-  test('keeps an existing label, and puts the selected plane first', () => {
-    expect(chooseLabels(scene, new Set(['close-by']), null).has('near')).toBe(false);
+  test('keeps an existing label when two planes farther out overlap', () => {
+    const crowded = { markers: [...markers, marker('beside', 320, 10)], arrows: [] };
+    expect(chooseLabels(crowded, new Set(), null).has('apart')).toBe(true);
+    expect([...chooseLabels(crowded, new Set(['beside']), null)].sort()).toEqual(['beside', 'near']);
+  });
+
+  test('always labels the selected plane', () => {
     expect(chooseLabels(scene, new Set(['near']), 'close-by').has('close-by')).toBe(true);
   });
 
@@ -164,8 +169,14 @@ describe('chooseLabels', () => {
     expect([...chooseLabels(below, new Set(), null)]).toEqual(['front']);
 
     const arrow = { ...marker('off-screen', 40, 5, 310), rotation: 270 };
-    const atEdge = { markers: [marker('edge', 70, 8)], arrows: [arrow] };
-    expect(chooseLabels(atEdge, new Set(), null).size).toBe(0);
+    const atEdge = { markers: [marker('front', 300, 3), marker('edge', 70, 8)], arrows: [arrow] };
+    expect([...chooseLabels(atEdge, new Set(), null)]).toEqual(['front']);
+  });
+
+  test('labels the nearest plane even beside an edge arrow', () => {
+    const arrow = { ...marker('off-screen', 40, 5, 310), rotation: 270 };
+    const nearEdge = { markers: [marker('nearest', 70, 2)], arrows: [arrow] };
+    expect([...chooseLabels(nearEdge, new Set(), null)]).toEqual(['nearest']);
   });
 });
 

@@ -7,7 +7,7 @@ import { turnClockwise } from '../core/orientation';
 import { Viewport } from '../core/projection';
 import { buildScene, Insets, locateTraffic, Marker, Scene, Sighting } from '../core/scene';
 import { Quat } from '../core/vector';
-import { formatDistance } from '../format';
+import { formatDistance, formatSpeed } from '../format';
 import { useFrame } from '../hooks/useFrame';
 import { colors, NEARBY_NM } from '../theme';
 import { Aircraft } from '../traffic/types';
@@ -62,12 +62,12 @@ export function TrafficOverlay(props: Props) {
     <Pressable style={StyleSheet.absoluteFill} onPress={handleTap} accessible={false}>
       {/* Farthest first, so nearer planes are drawn on top. */}
       {[...scene.markers].reverse().map(({ sighting, x, y, size }) => {
-        const { id, name, type } = sighting.aircraft;
+        const { id, name } = sighting.aircraft;
         return (
           <View key={id} pointerEvents="none" style={[styles.item, moveTo(x, y)]}>
             <PlaneTriangle
               name={name}
-              detail={[type, formatDistance(sighting.distance)].filter(Boolean).join('  ')}
+              detail={labelDetail(sighting)}
               size={size}
               color={markerColor(sighting)}
               labelled={labels.current.has(id)}
@@ -93,6 +93,12 @@ export function TrafficOverlay(props: Props) {
 const moveTo = (x: number, y: number) => ({
   transform: [{ translateX: x }, { translateY: y }],
 });
+
+/** Type and distance on one line, speed below. A speed of zero means the plane isn't sending one. */
+function labelDetail({ aircraft, distance }: Sighting): string {
+  const summary = [aircraft.type, formatDistance(distance)].filter(Boolean).join('  ');
+  return aircraft.groundSpeed > 0 ? `${summary}\n${formatSpeed(aircraft.groundSpeed)}` : summary;
+}
 
 const markerColor = ({ distance }: Sighting) =>
   distance <= NEARBY_NM ? colors.nearby : colors.signal;
