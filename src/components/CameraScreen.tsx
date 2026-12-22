@@ -29,9 +29,7 @@ export function CameraScreen() {
   const insets = useSafeAreaInsets();
 
   const { settings, change } = useSettings();
-  const { position, tooFast } = useObserver();
-  // Without a position nothing is downloaded or drawn, which is what pausing means.
-  const observer = tooFast ? null : position;
+  const observer = useObserver();
   const traffic = useTraffic(observer, settings.range, settings.demo);
 
   const [alignment, setAlignment] = useState(NOT_ALIGNED);
@@ -91,7 +89,7 @@ export function CameraScreen() {
           selectedId={selectedId}
         />
       )}
-      {aligning && !tooFast && (
+      {aligning && (
         <AlignLayer
           alignment={alignment}
           orientation={orientation}
@@ -102,8 +100,7 @@ export function CameraScreen() {
 
       <View style={[styles.top, { top: insets.top + 12 }]} pointerEvents="box-none">
         <StatusBanner
-          paused={tooFast}
-          located={position !== null}
+          located={observer !== null}
           compass={compass}
           traffic={traffic}
           planeCount={planeCount}
@@ -113,40 +110,38 @@ export function CameraScreen() {
         <Button label="Settings" icon={<SettingsIcon />} onPress={() => setShowSettings(true)} />
       </View>
 
-      {!tooFast && (
-        <View style={[styles.bottom, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
-          {aligning ? (
-            <>
-              <View style={styles.hint} pointerEvents="none">
-                <Text style={styles.hintText}>
-                  Find a plane you can see. Drag until its triangle sits on it.
-                </Text>
-              </View>
-              <View style={styles.actions}>
-                <Button label="Reset" onPress={() => setAlignment(NOT_ALIGNED)} />
-                <Button label="Done" kind="primary" onPress={() => setAligning(false)} />
-              </View>
-            </>
-          ) : (
-            <>
-              {selected && observer && (
-                <PlaneCard
-                  aircraft={selected}
-                  observer={observer}
-                  onClose={() => setSelectedId(null)}
-                />
-              )}
-              <View style={styles.actions}>
-                <Button label="Planes" onPress={openPlanes} />
-                <Button label="Align" onPress={() => setAligning(true)} />
-              </View>
-            </>
-          )}
-        </View>
-      )}
+      <View style={[styles.bottom, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
+        {aligning ? (
+          <>
+            <View style={styles.hint} pointerEvents="none">
+              <Text style={styles.hintText}>
+                Find a plane you can see. Drag until its triangle sits on it.
+              </Text>
+            </View>
+            <View style={styles.actions}>
+              <Button label="Reset" onPress={() => setAlignment(NOT_ALIGNED)} />
+              <Button label="Done" kind="primary" onPress={() => setAligning(false)} />
+            </View>
+          </>
+        ) : (
+          <>
+            {selected && observer && (
+              <PlaneCard
+                aircraft={selected}
+                observer={observer}
+                onClose={() => setSelectedId(null)}
+              />
+            )}
+            <View style={styles.actions}>
+              <Button label="Planes" onPress={openPlanes} />
+              <Button label="Align" onPress={() => setAligning(true)} />
+            </View>
+          </>
+        )}
+      </View>
 
       <PlaneListSheet
-        visible={showPlanes && !tooFast}
+        visible={showPlanes}
         planes={listedPlanes}
         onSelect={choosePlane}
         onClose={() => setShowPlanes(false)}
