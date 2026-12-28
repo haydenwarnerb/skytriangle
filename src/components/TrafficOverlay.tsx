@@ -1,11 +1,11 @@
 import { RefObject, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { GeoPosition } from '../core/geo';
 import { chooseLabels } from '../core/labels';
 import { turnClockwise } from '../core/orientation';
 import { Viewport } from '../core/projection';
 import { buildScene, Insets, locateTraffic, Scene, Sighting } from '../core/scene';
+import { Fix, positionAt } from '../core/travel';
 import { Quat } from '../core/vector';
 import { formatDistance, formatSpeed } from '../format';
 import { useFrame } from '../hooks/useFrame';
@@ -21,7 +21,7 @@ export interface Alignment {
 
 interface Props {
   traffic: Aircraft[];
-  observer: GeoPosition;
+  fix: Fix;
   orientation: RefObject<Quat | null>;
   declination: number;
   alignment: Alignment;
@@ -34,7 +34,7 @@ const FPS = 30;
 
 /** Redraws every triangle and arrow about 30 times a second, on top of the camera. */
 export function TrafficOverlay(props: Props) {
-  const { traffic, observer, orientation, declination, alignment, viewport, selectedId } = props;
+  const { traffic, fix, orientation, declination, alignment, viewport, selectedId } = props;
   const now = useFrame(FPS);
   const labels = useRef<Set<string>>(new Set());
 
@@ -44,7 +44,7 @@ export function TrafficOverlay(props: Props) {
       orientation: turnClockwise(orientation.current, declination + alignment.heading),
       pitchOffset: alignment.pitch,
     };
-    const sightings = locateTraffic(traffic, observer, now);
+    const sightings = locateTraffic(traffic, positionAt(fix, now), now);
     scene = buildScene(sightings, pose, viewport, props.arrowInsets, selectedId);
   }
   labels.current = chooseLabels(scene, labels.current, selectedId);

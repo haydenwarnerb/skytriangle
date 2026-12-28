@@ -46,11 +46,12 @@ test.each([
 test('follows a fast turn using the gyroscope', () => {
   const filter = new OrientationFilter();
   const dt = 1 / 60;
+  const time = 0; // Only matters in a car.
   const rate = 90; // degrees per second, clockwise
   for (let i = 0; i <= 120; i++) {
     const pose = phone(i * dt * rate, 10);
     const gyro = rotate(conjugate(pose), { x: 0, y: 0, z: -rate * DEG });
-    filter.update({ dt, gyro, ...readings(pose) });
+    filter.update({ time, dt, gyro, ...readings(pose) });
   }
   const look = rotate(filter.orientation!, CAMERA);
   expect(angleBetween(bearingOf(look), 180)).toBeLessThan(1);
@@ -60,8 +61,8 @@ test('follows a fast turn using the gyroscope', () => {
 test.each([true, false])('recovers from a bad first reading (gyroscope: %s)', (hasGyro) => {
   const filter = new OrientationFilter();
   const gyro = hasGyro ? { x: 0, y: 0, z: 0 } : null;
-  filter.update({ dt: 0, gyro, ...readings(phone(100, 40)) });
-  for (let i = 0; i < 600; i++) filter.update({ dt: 1 / 60, gyro, ...readings(phone(60, 5)) });
+  filter.update({ time: 0, dt: 0, gyro, ...readings(phone(100, 40)) });
+  for (let i = 0; i < 600; i++) filter.update({ time: 0, dt: 1 / 60, gyro, ...readings(phone(60, 5)) });
   const look = rotate(filter.orientation!, CAMERA);
   expect(angleBetween(bearingOf(look), 60)).toBeLessThan(1);
   expect(elevationOf(look)).toBeCloseTo(5, 0);
@@ -69,7 +70,7 @@ test.each([true, false])('recovers from a bad first reading (gyroscope: %s)', (h
 
 test('waits for a compass reading before giving a direction', () => {
   const filter = new OrientationFilter();
-  filter.update({ dt: 0.02, up: Z, magnetic: null, gyro: null });
+  filter.update({ time: 0, dt: 0.02, up: Z, magnetic: null, gyro: null });
   expect(filter.orientation).toBeNull();
 });
 

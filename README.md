@@ -59,6 +59,19 @@ To get its own app icon, plug the iPhone into a Mac with Xcode and run
 The compass is the largest source of error, often several degrees. One degree is about 100 feet at one
 nautical mile.
 
+## Use it in a car
+
+For passengers only. Car mode starts by itself above about 10 mph and stays on at red lights.
+
+1. Keep **Precise Location** on for the app (or for Expo Go) in your phone's location settings.
+2. Hold the phone where it can see the sky through a window.
+3. If the app says it is finding direction, wait for the car to turn or change speed, or tap **Align** and
+   drag a triangle onto a plane you can see. A long straight road gives it nothing to work with, so align there.
+
+Car mode ignores the compass, because a car's metal bends it. The gyroscope follows every turn, and GPS
+corrects it: how the car really sped up, slowed down and turned is compared with what the phone felt. In
+simulated drives with a badly bent compass, the typical error was 1 to 3 degrees once settled.
+
 ## How it works
 
 ```
@@ -80,6 +93,7 @@ A few details worth knowing:
 - Traffic refreshes every 4 seconds. In between, each plane moves along its last known track and climb.
 - Raw motion sensors are combined in `src/core/orientation.ts`, because iPhone and Android report
   motion in different ways.
+- Your own position also moves forward between GPS readings, which come about once a second.
 - True north comes from the World Magnetic Model, which works offline.
 
 ## Develop

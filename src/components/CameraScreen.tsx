@@ -1,6 +1,6 @@
 import { CameraView } from 'expo-camera';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -21,6 +21,8 @@ import { StatusBanner } from './StatusBanner';
 import { Alignment, TrafficOverlay } from './TrafficOverlay';
 
 const NOT_ALIGNED: Alignment = { heading: 0, pitch: 0 };
+/** With Precise Location off, phones report an area kilometres wide. */
+const APPROXIMATE_METERS = 1000;
 
 /** The main screen: live camera with traffic drawn on top. */
 export function CameraScreen() {
@@ -29,7 +31,8 @@ export function CameraScreen() {
   const insets = useSafeAreaInsets();
 
   const { settings, change } = useSettings();
-  const observer = useObserver();
+  const fix = useObserver();
+  const observer = fix && fix.position;
   const traffic = useTraffic(observer, settings.range, settings.demo);
 
   const [alignment, setAlignment] = useState(NOT_ALIGNED);
@@ -50,7 +53,16 @@ export function CameraScreen() {
         : expectedField({ latitude: roughLatitude, longitude: roughLongitude, altitude: 0 }),
     [roughLatitude, roughLongitude],
   );
-  const { orientation, compass } = useOrientation(field);
+  const northOffset = (field?.declination ?? 0) + alignment.heading;
+  const { orientation, compass, mode, setAligned } = useOrientation(field, fix, northOffset);
+  const driving = mode !== 'onFoot';
+
+  // Aligning in a car doesn't correct the compass, so go back to the earlier heading afterwards.
+  useEffect(() => {
+    if (!driving) return;
+    const { heading } = alignment;
+    return () => setAlignment((current) => ({ ...current, heading }));
+  }, [driving]);
 
   const planeCount = useMemo(
     () => (observer ? locateTraffic(traffic.aircraft, observer, Date.now()).length : 0),
@@ -72,10 +84,10 @@ export function CameraScreen() {
     <View style={styles.screen}>
       <CameraView style={StyleSheet.absoluteFill} facing="back" />
 
-      {observer && field && (
+      {fix && field && (
         <TrafficOverlay
           traffic={traffic.aircraft}
-          observer={observer}
+          fix={fix}
           orientation={orientation}
           declination={field.declination}
           alignment={alignment}
@@ -94,13 +106,18 @@ export function CameraScreen() {
           alignment={alignment}
           orientation={orientation}
           viewport={viewport}
-          onChange={setAlignment}
+          onChange={(next) => {
+            setAlignment(next);
+            setAligned(true);
+          }}
         />
       )}
 
       <View style={[styles.top, { top: insets.top + 12 }]} pointerEvents="box-none">
         <StatusBanner
-          located={observer !== null}
+          located={fix !== null}
+          approximate={fix !== null && fix.accuracy > APPROXIMATE_METERS}
+          mode={mode}
           compass={compass}
           traffic={traffic}
           planeCount={planeCount}
@@ -119,7 +136,13 @@ export function CameraScreen() {
               </Text>
             </View>
             <View style={styles.actions}>
-              <Button label="Reset" onPress={() => setAlignment(NOT_ALIGNED)} />
+              <Button
+                label="Reset"
+                onPress={() => {
+                  setAlignment(NOT_ALIGNED);
+                  setAligned(false);
+                }}
+              />
               <Button label="Done" kind="primary" onPress={() => setAligning(false)} />
             </View>
           </>
