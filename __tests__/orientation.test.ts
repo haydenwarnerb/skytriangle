@@ -21,6 +21,7 @@ function phone(heading: number, pitch: number): Quat {
 const readings = (pose: Quat) => ({
   up: rotate(conjugate(pose), Z),
   magnetic: rotate(conjugate(pose), FIELD),
+  compassGood: true,
 });
 
 const angleBetween = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
@@ -58,6 +59,19 @@ test('follows a fast turn using the gyroscope', () => {
   expect(elevationOf(look)).toBeCloseTo(10, 0);
 });
 
+test('works out the orientation between two readings', () => {
+  const filter = new OrientationFilter();
+  const gyro = { x: 0, y: 0, z: 0 };
+  filter.update({ time: 0, dt: 0, gyro, ...readings(phone(0, 0)) });
+  const spin = { x: 0, y: -1, z: 0 }; // Clockwise, for a phone held upright.
+  filter.update({ time: 100, dt: 0.1, gyro: spin, ...readings(phone(0, 0)), magnetic: null });
+  filter.update({ time: 200, dt: 0.1, gyro: spin, ...readings(phone(0, 0)), magnetic: null });
+  const headingAt = (time: number) => bearingOf(rotate(filter.orientationAt(time)!, CAMERA));
+  expect(angleBetween(headingAt(150), headingAt(100))).toBeCloseTo(0.05 / DEG, 1);
+  expect(angleBetween(headingAt(200), headingAt(150))).toBeCloseTo(0.05 / DEG, 1);
+  expect(headingAt(999)).toBeCloseTo(headingAt(200));
+});
+
 test.each([true, false])('recovers from a bad first reading (gyroscope: %s)', (hasGyro) => {
   const filter = new OrientationFilter();
   const gyro = hasGyro ? { x: 0, y: 0, z: 0 } : null;
@@ -70,7 +84,7 @@ test.each([true, false])('recovers from a bad first reading (gyroscope: %s)', (h
 
 test('waits for a compass reading before giving a direction', () => {
   const filter = new OrientationFilter();
-  filter.update({ time: 0, dt: 0.02, up: Z, magnetic: null, gyro: null });
+  filter.update({ time: 0, dt: 0.02, up: Z, magnetic: null, compassGood: true, gyro: null });
   expect(filter.orientation).toBeNull();
 });
 

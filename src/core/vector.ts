@@ -22,6 +22,8 @@ export const length = (v: Vec3): number => Math.sqrt(dot(v, v));
 
 export const scale = (v: Vec3, k: number): Vec3 => ({ x: v.x * k, y: v.y * k, z: v.z * k });
 
+export const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+
 export const subtract = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 
 export const cross = (a: Vec3, b: Vec3): Vec3 => ({

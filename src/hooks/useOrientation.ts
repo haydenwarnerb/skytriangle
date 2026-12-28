@@ -1,5 +1,5 @@
 import { Accelerometer, DeviceMotion, Gyroscope, Magnetometer } from 'expo-sensors';
-import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { ExpectedField, isCompassDisturbed } from '../core/compass';
@@ -17,7 +17,6 @@ const UP_SIGN = Platform.OS === 'ios' ? -1 : 1;
 
 /**
  * Tracks which way the phone points, relative to magnetic north.
- * The orientation is a ref because it changes about 60 times a second.
  *
  * `northOffset` is what the screen adds to that heading: the declination plus any alignment.
  */
@@ -26,15 +25,16 @@ export function useOrientation(
   fix: Fix | null,
   northOffset: number,
 ): {
-  orientation: RefObject<Quat | null>;
+  /** Phone axes to world axes at a given moment, in ms on the phone's clock. */
+  orientationAt: (time: number) => Quat | null;
   compass: CompassState;
   mode: MotionMode;
   /** Call when the heading has been lined up by hand, or when that has been undone. */
   setAligned: (aligned: boolean) => void;
 } {
   const [filter] = useState(() => new OrientationFilter());
-  const orientation = useRef<Quat | null>(null);
   const magnetic = useRef<Vec3 | null>(null);
+  const compassGood = useRef(true);
   const [compass, setCompass] = useState<CompassState>('searching');
   const [mode, setMode] = useState<MotionMode>('onFoot');
 
@@ -59,9 +59,9 @@ export function useOrientation(
           dt,
           up: scale({ x, y, z }, UP_SIGN),
           magnetic: magnetic.current,
+          compassGood: compassGood.current,
           gyro,
         });
-        orientation.current = filter.orientation;
       }),
     ];
     for (const sensor of [Accelerometer, Magnetometer]) sensor.setUpdateInterval(SAMPLE_MS);
@@ -78,17 +78,21 @@ export function useOrientation(
     const timer = setInterval(() => {
       setMode(filter.mode);
       const field = magnetic.current;
-      const pose = orientation.current;
-      if (!field || !pose) setCompass('searching');
-      else if (expected && isCompassDisturbed(expected, length(field), magneticDip(pose, field)))
-        setCompass('disturbed');
-      else setCompass('good');
+      const pose = filter.orientation;
+      const disturbed =
+        field !== null &&
+        pose !== null &&
+        expected !== null &&
+        isCompassDisturbed(expected, length(field), magneticDip(pose, field));
+      compassGood.current = !disturbed;
+      setCompass(!field || !pose ? 'searching' : disturbed ? 'disturbed' : 'good');
     }, STATUS_CHECK_MS);
     return () => clearInterval(timer);
   }, [filter, expected]);
 
+  const orientationAt = useCallback((time: number) => filter.orientationAt(time), [filter]);
   const setAligned = useCallback((aligned: boolean) => filter.setAligned(aligned), [filter]);
-  return { orientation, compass, mode, setAligned };
+  return { orientationAt, compass, mode, setAligned };
 }
 
 /**

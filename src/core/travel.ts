@@ -36,14 +36,17 @@ export function positionAt(fix: Fix, now: number): GeoPosition {
   return moveAlong(fix.position, fix.course, fix.speed * seconds);
 }
 
-/** About 10 mph, faster than people walk or run for long. */
-const START_DRIVING = 4.5;
+/** About 6 mph, faster than people walk. */
+const START_DRIVING = 2.5;
+/** Readings in a row above that, because a single GPS reading can jump. */
+const READINGS_TO_START = 3;
 /** About 100 mph. Anything faster isn't a car. */
 const FASTEST_CAR = 45;
-/** Walking pace. The car is probably parked after this long at or below it. */
-const WALKING = 2.5;
-const PARKED_AFTER_MS = 120_000;
 const STANDING = 1;
+/** After this long without driving, the car is probably parked or its passenger has got out. */
+const PARKED_AFTER_MS = 120_000;
+/** The same while the compass still looks bent, which means still being in the car, perhaps in a jam. */
+const STUCK_AFTER_MS = 900_000;
 
 /** Decides whether the phone is in a car. Red lights and slow traffic still count as driving. */
 export class DriveDetector {
@@ -53,17 +56,18 @@ export class DriveDetector {
   private fastReadings = 0;
   private lastFast = 0;
 
-  update({ speed, time }: Fix): boolean {
+  /** `compassWorks` is whether the compass could safely take over again. */
+  update({ speed, time }: Fix, compassWorks: boolean): boolean {
     if (speed === null || speed < 0) return this.driving;
 
-    // Two in a row, because a single GPS reading can jump.
-    this.fastReadings = speed > START_DRIVING ? this.fastReadings + 1 : 0;
-    if (speed > WALKING) this.lastFast = time;
     if (speed < STANDING) this.lastStill = time - 1000;
+    if (speed > START_DRIVING) this.lastFast = time;
+    this.fastReadings = speed > START_DRIVING ? this.fastReadings + 1 : 0;
 
     if (speed > FASTEST_CAR) this.driving = false;
-    else if (this.fastReadings >= 2) this.driving = true;
-    else if (time - this.lastFast > PARKED_AFTER_MS) this.driving = false;
+    else if (this.fastReadings >= READINGS_TO_START) this.driving = true;
+    else if (time - this.lastFast > (compassWorks ? PARKED_AFTER_MS : STUCK_AFTER_MS))
+      this.driving = false;
     return this.driving;
   }
 }

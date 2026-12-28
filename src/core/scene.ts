@@ -31,6 +31,8 @@ export interface EdgeArrow {
   sighting: Sighting;
   x: number;
   y: number;
+  /** Which way to turn to find the plane, in radians: 0 = right, PI / 2 = up. */
+  turn: number;
   /** Direction the arrow points, in degrees clockwise from the top of the screen. */
   rotation: number;
 }
@@ -54,6 +56,10 @@ const MAX_MARKERS = 40;
 const MAX_ARROWS = 3;
 /** Arrows closer together than this would cover each other, so only the nearest plane gets one. */
 const ARROW_SPACING = 68;
+/** A triangle stays until its plane is this far off the screen, so it doesn't flicker at the edge. */
+const EDGE_MARGIN = 24;
+
+const EMPTY: Scene = { markers: [], arrows: [] };
 
 /** Where every plane is right now, nearest first. */
 export function locateTraffic(
@@ -78,29 +84,41 @@ export function locateTraffic(
     .sort((a, b) => a.distance - b.distance);
 }
 
+/**
+ * `previous` is the last frame. `ease` is how far arrows swing toward their new place, from 0 to 1.
+ * Turning past a plane right behind you moves its arrow from one side to the other, and without
+ * easing it would blink across.
+ */
 export function buildScene(
   sightings: ReturnType<typeof locateTraffic>,
   pose: CameraPose,
   viewport: Viewport,
   arrowInsets: Insets,
   selectedId: string | null,
+  previous: Scene = EMPTY,
+  ease = 1,
 ): Scene {
+  const wasInView = new Set(previous.markers.map(({ sighting }) => sighting.aircraft.id));
+  const lastTurn = new Map(previous.arrows.map(({ sighting, turn }) => [sighting.aircraft.id, turn]));
   const markers: Marker[] = [];
   const outOfView: EdgeArrow[] = [];
 
   for (const { direction, ...sighting } of sightings) {
     const point = project(direction, pose, viewport);
+    const { id } = sighting.aircraft;
+    const margin = wasInView.has(id) ? EDGE_MARGIN : 0;
     const inView =
       point.inFront &&
-      point.x >= 0 &&
-      point.x <= viewport.width &&
-      point.y >= 0 &&
-      point.y <= viewport.height;
+      point.x >= -margin &&
+      point.x <= viewport.width + margin &&
+      point.y >= -margin &&
+      point.y <= viewport.height + margin;
 
     if (inView) {
       markers.push({ sighting, x: point.x, y: point.y });
     } else {
-      outOfView.push({ sighting, ...edgePoint(point.turn, viewport, arrowInsets) });
+      const turn = swing(lastTurn.get(id) ?? point.turn, point.turn, ease);
+      outOfView.push({ sighting, turn, ...edgePoint(turn, viewport, arrowInsets) });
     }
   }
 
@@ -111,6 +129,12 @@ export function buildScene(
     markers: markers.slice(0, MAX_MARKERS),
     arrows: spreadOut([...selected, ...others]).slice(0, MAX_ARROWS),
   };
+}
+
+/** Part of the way from one angle to another, the short way around. */
+function swing(from: number, to: number, share: number): number {
+  const difference = to - from;
+  return from + Math.atan2(Math.sin(difference), Math.cos(difference)) * share;
 }
 
 function spreadOut(arrows: EdgeArrow[]): EdgeArrow[] {

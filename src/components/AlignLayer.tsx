@@ -1,4 +1,4 @@
-import { RefObject, useRef } from 'react';
+import { useRef } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 
 import { elevationOf } from '../core/geo';
@@ -8,7 +8,7 @@ import { Alignment } from './TrafficOverlay';
 
 interface Props {
   alignment: Alignment;
-  orientation: RefObject<Quat | null>;
+  orientationAt: (time: number) => Quat | null;
   viewport: Viewport;
   onChange: (alignment: Alignment) => void;
 }
@@ -29,9 +29,10 @@ export function AlignLayer(props: Props) {
         start.current = latest.current.alignment;
       },
       onPanResponderMove: (_, { dx, dy }) => {
-        const { orientation, viewport, onChange } = latest.current;
+        const { orientationAt, viewport, onChange } = latest.current;
+        const orientation = orientationAt(Date.now());
         const degreesPerPoint = 1 / focalLength(viewport) / DEG;
-        const look = orientation.current && rotate(orientation.current, CAMERA_DIRECTION);
+        const look = orientation && rotate(orientation, CAMERA_DIRECTION);
         // Looking up, the same turn covers less of the screen, so a drag needs a bigger turn.
         const narrowing = look ? Math.max(Math.cos(elevationOf(look) * DEG), 0.3) : 1;
         onChange({

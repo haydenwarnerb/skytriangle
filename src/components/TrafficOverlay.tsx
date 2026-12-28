@@ -1,6 +1,7 @@
-import { RefObject, useRef } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Glide } from '../core/glide';
 import { chooseLabels } from '../core/labels';
 import { turnClockwise } from '../core/orientation';
 import { Viewport } from '../core/projection';
@@ -19,10 +20,12 @@ export interface Alignment {
   pitch: number;
 }
 
+const EMPTY: Scene = { markers: [], arrows: [] };
+
 interface Props {
   traffic: Aircraft[];
   fix: Fix;
-  orientation: RefObject<Quat | null>;
+  orientationAt: (time: number) => Quat | null;
   declination: number;
   alignment: Alignment;
   viewport: Viewport;
@@ -30,23 +33,32 @@ interface Props {
   selectedId: string | null;
 }
 
-const FPS = 30;
+const FPS = 60;
+/** The camera picture reaches the screen slightly late, so triangles wait about as long. */
+const CAMERA_DELAY_MS = 40;
+/** How quickly edge arrows swing to a new place. */
+const ARROW_SECONDS = 0.15;
 
-/** Redraws every triangle and arrow about 30 times a second, on top of the camera. */
+/** Redraws every triangle and arrow about 60 times a second, on top of the camera. */
 export function TrafficOverlay(props: Props) {
-  const { traffic, fix, orientation, declination, alignment, viewport, selectedId } = props;
+  const { traffic, fix, orientationAt, declination, alignment, viewport, selectedId } = props;
   const now = useFrame(FPS);
   const labels = useRef<Set<string>>(new Set());
+  const [glide] = useState(() => new Glide());
+  const last = useRef({ scene: EMPTY, now });
 
-  let scene: Scene = { markers: [], arrows: [] };
-  if (orientation.current) {
+  let scene = EMPTY;
+  const orientation = orientationAt(now - CAMERA_DELAY_MS);
+  if (orientation) {
     const pose = {
-      orientation: turnClockwise(orientation.current, declination + alignment.heading),
+      orientation: turnClockwise(orientation, declination + alignment.heading),
       pitchOffset: alignment.pitch,
     };
-    const sightings = locateTraffic(traffic, positionAt(fix, now), now);
-    scene = buildScene(sightings, pose, viewport, props.arrowInsets, selectedId);
+    const sightings = glide.apply(locateTraffic(traffic, positionAt(fix, now), now), fix, now);
+    const ease = 1 - Math.exp(-(now - last.current.now) / 1000 / ARROW_SECONDS);
+    scene = buildScene(sightings, pose, viewport, props.arrowInsets, selectedId, last.current.scene, ease);
   }
+  last.current = { scene, now };
   labels.current = chooseLabels(scene, labels.current, selectedId);
 
   return (

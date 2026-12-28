@@ -1,8 +1,9 @@
 /** Drives a simulated car around with a phone in the passenger's hand. */
 
-import { OrientationFilter, turnClockwise } from '../src/core/orientation';
+import { isCompassDisturbed } from '../src/core/compass';
+import { magneticDip, OrientationFilter, turnClockwise } from '../src/core/orientation';
 import { DriveDetector, Fix, positionAt } from '../src/core/travel';
-import { conjugate, DEG, dot, fromAxisAngle, multiply, normalize, Quat, rotate, Vec3 } from '../src/core/vector';
+import { conjugate, DEG, dot, fromAxisAngle, length, multiply, normalize, Quat, rotate, Vec3 } from '../src/core/vector';
 
 const CAMERA: Vec3 = { x: 0, y: 0, z: -1 };
 const X: Vec3 = { x: 1, y: 0, z: 0 };
@@ -15,6 +16,8 @@ const GPS_LATE = 0.3;
 const GYRO_DRIFT = 0.02 * DEG;
 /** Magnetism of the car, in its own axes. Two thirds as strong as the horizontal field of the Earth. */
 const CAR_MAGNETISM: Vec3 = { x: 12, y: -7, z: 6 };
+/** Twice as strong as the Earth's, so the compass turns with the car and often points backwards. */
+const STRONG_MAGNETISM: Vec3 = { x: 25, y: -32, z: 6 };
 
 /** Seconds, acceleration in m/s², and turn in degrees per second clockwise. */
 type Leg = [seconds: number, acceleration: number, turn: number];
@@ -33,6 +36,9 @@ interface Options {
   alignAt?: number;
   /** Seconds between which there is no GPS. */
   tunnel?: [number, number];
+  magnetism?: Vec3;
+  /** Seconds between which GPS is badly wrong, as between tall buildings. */
+  badGps?: [number, number];
 }
 
 /** Repeatable random numbers with a normal spread. */
@@ -43,13 +49,16 @@ function noiseSource(): () => number {
 }
 
 /** Returns how far off the camera direction was, in degrees, and the mode, 60 times a second. */
-function drive(legs: Leg[], { speed = 0, alignAt, tunnel }: Options = {}) {
+function drive(legs: Leg[], { speed = 0, alignAt, tunnel, badGps, magnetism = CAR_MAGNETISM }: Options = {}) {
   const noise = noiseSource();
   const filter = new OrientationFilter();
   const earthField = rotate(fromAxisAngle(Z, -DECLINATION * DEG), { x: 0, y: 20, z: -46 });
   const late: { at: number; fix: Fix }[] = [];
   const errors: number[] = [];
   const modes: string[] = [];
+  let compassGood = true;
+  let lastError: Quat | null = null;
+  let biggestJump = 0;
   let heading = 40 * DEG;
   let acceleration = 0;
   let turn = 0;
@@ -82,18 +91,30 @@ function drive(legs: Leg[], { speed = 0, alignAt, tunnel }: Options = {}) {
         z: 9.81 + shake * noise(),
       };
       const up = rotate(toPhone, { x: push.x / 9.81, y: push.y / 9.81, z: push.z / 9.81 });
-      const car = rotate(fromAxisAngle(Z, -heading), CAR_MAGNETISM);
+      const car = rotate(fromAxisAngle(Z, -heading), magnetism);
       const magnetic = rotate(toPhone, {
         x: earthField.x + car.x,
         y: earthField.y + car.y,
         z: earthField.z + car.z,
       });
-      filter.update({ time, dt: previous ? STEP : 0, up, magnetic, gyro: gyroBetween(previous, pose) });
+      if (Math.round(t / STEP) % 60 === 0 && filter.orientation) {
+        const dip = magneticDip(filter.orientation, magnetic);
+        compassGood = !isCompassDisturbed({ declination: DECLINATION, dip: 66.5, strength: 50 }, length(magnetic), dip);
+      }
+      filter.update({
+        time,
+        dt: previous ? STEP : 0,
+        up,
+        magnetic,
+        compassGood,
+        gyro: gyroBetween(previous, pose),
+      });
       previous = pose;
 
       if (Math.round(t / STEP) % 60 === 0) {
-        const course = (heading / DEG + 360) % 360;
-        const measured = Math.max(0, speed + 0.1 * noise());
+        const bad = badGps && t > badGps[0] && t < badGps[1];
+        const course = (heading / DEG + (bad ? 40 * noise() : 0) + 720) % 360;
+        const measured = Math.max(0, speed + (bad ? 4 : 0.1) * noise());
         late.push({ at: t + GPS_LATE, fix: { position: HOME, speed: measured, course, accuracy: 5, time } });
       }
       while (late.length && late[0].at <= t) {
@@ -110,6 +131,9 @@ function drive(legs: Leg[], { speed = 0, alignAt, tunnel }: Options = {}) {
       }
       errors.push(Math.acos(Math.min(1, dot(direction(DECLINATION + aligned), truth))) / DEG);
       modes.push(filter.mode);
+      const error = multiply(turnClockwise(filter.orientation!, DECLINATION), conjugate(pose));
+      if (lastError && t > 5) biggestJump = Math.max(biggestJump, turnSize(lastError, error));
+      lastError = error;
     }
   }
   /** The error that 9 out of 10 moments stay under. */
@@ -117,7 +141,13 @@ function drive(legs: Leg[], { speed = 0, alignAt, tunnel }: Options = {}) {
     const part = errors.slice(from * 60, to * 60).sort((a, b) => a - b);
     return part[Math.floor(part.length * 0.9)];
   };
-  return { between, modeAt: (seconds: number) => modes[Math.round(seconds * 60)], length: Math.floor(t) };
+  return { between, biggestJump, modeAt: (seconds: number) => modes[Math.round(seconds * 60)], length: Math.floor(t) };
+}
+
+/** Degrees between two orientations. */
+function turnSize(from: Quat, to: Quat): number {
+  const change = multiply(to, conjugate(from));
+  return (2 * Math.asin(Math.min(1, Math.hypot(change.x, change.y, change.z)))) / DEG;
 }
 
 function gyroBetween(from: Quat | null, to: Quat): Vec3 {
@@ -152,6 +182,33 @@ test('finds its direction when opened in the middle of a drive', () => {
   expect(trip.between(60, trip.length)).toBeLessThan(5);
 });
 
+test('is not fooled when the car turns the compass backwards', () => {
+  const trip = drive(CITY, { magnetism: STRONG_MAGNETISM });
+  expect(trip.between(0, 5)).toBeGreaterThan(90);
+  expect(trip.between(60, trip.length)).toBeLessThan(5);
+  const midway = drive(CITY.slice(2), { speed: 13, magnetism: STRONG_MAGNETISM });
+  expect(midway.between(60, midway.length)).toBeLessThan(5);
+});
+
+test('triangles glide to a new place instead of jumping', () => {
+  // In degrees per frame. The biggest is when the heading is first found, a second or so of swinging.
+  expect(drive(CITY).biggestJump).toBeLessThan(1);
+  // Even when it turns out to have been backwards.
+  expect(drive(CITY, { magnetism: STRONG_MAGNETISM }).biggestJump).toBeLessThan(4);
+});
+
+test('keeps its heading through a long traffic jam next to bent metal', () => {
+  const jam: Leg[] = [...BLOCK, ...BLOCK, [300, 0, 0], ...BLOCK];
+  const trip = drive(jam, { magnetism: STRONG_MAGNETISM });
+  expect(trip.modeAt(420)).toBe('driving');
+  expect(trip.between(60, trip.length)).toBeLessThan(9);
+});
+
+test('ignores GPS while it makes no sense', () => {
+  const trip = drive(CITY, { badGps: [100, 130] });
+  expect(trip.between(60, trip.length)).toBeLessThan(8);
+});
+
 test('on a dead straight road, aligning by hand holds', () => {
   const straight: Leg[] = [[200, 0, 0]];
   expect(drive(straight, { speed: 30 }).modeAt(190)).toBe('settling');
@@ -166,10 +223,10 @@ test('carries on through a tunnel with no GPS', () => {
 });
 
 describe('DriveDetector', () => {
-  const fixes = (readings: [seconds: number, speed: number | null][]) => {
+  const fixes = (readings: [seconds: number, speed: number | null][], compassWorks = true) => {
     const detector = new DriveDetector();
     return readings.map(([seconds, speed]) =>
-      detector.update({ position: HOME, speed, course: 0, accuracy: 5, time: seconds * 1000 }),
+      detector.update({ position: HOME, speed, course: 0, accuracy: 5, time: seconds * 1000 }, compassWorks),
     );
   };
 
@@ -178,13 +235,19 @@ describe('DriveDetector', () => {
   });
 
   test('stays on at a red light and turns off after parking', () => {
-    expect(fixes([[1, 12], [2, 12], [60, 0], [100, 0], [130, 1.5]])).toEqual([
-      false, true, true, true, false,
+    expect(fixes([[1, 12], [2, 12], [3, 12], [60, 0], [120, 0], [130, 1.5]])).toEqual([
+      false, false, true, true, true, false,
+    ]);
+  });
+
+  test('stays on much longer while the compass is still bent', () => {
+    expect(fixes([[1, 12], [2, 12], [3, 12], [600, 0], [1000, 0]], false)).toEqual([
+      false, false, true, true, false,
     ]);
   });
 
   test('is only for car speeds', () => {
-    expect(fixes([[1, 30], [2, 30], [3, 60], [4, 60]])).toEqual([false, true, false, false]);
+    expect(fixes([[1, 30], [2, 30], [3, 30], [4, 60]])).toEqual([false, false, true, false]);
   });
 });
 

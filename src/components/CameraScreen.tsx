@@ -54,7 +54,7 @@ export function CameraScreen() {
     [roughLatitude, roughLongitude],
   );
   const northOffset = (field?.declination ?? 0) + alignment.heading;
-  const { orientation, compass, mode, setAligned } = useOrientation(field, fix, northOffset);
+  const { orientationAt, compass, mode, setAligned } = useOrientation(field, fix, northOffset);
   const driving = mode !== 'onFoot';
 
   // Aligning in a car doesn't correct the compass, so go back to the earlier heading afterwards.
@@ -88,7 +88,7 @@ export function CameraScreen() {
         <TrafficOverlay
           traffic={traffic.aircraft}
           fix={fix}
-          orientation={orientation}
+          orientationAt={orientationAt}
           declination={field.declination}
           alignment={alignment}
           viewport={viewport}
@@ -104,7 +104,7 @@ export function CameraScreen() {
       {aligning && (
         <AlignLayer
           alignment={alignment}
-          orientation={orientation}
+          orientationAt={orientationAt}
           viewport={viewport}
           onChange={(next) => {
             setAlignment(next);
